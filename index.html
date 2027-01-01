@@ -8,8 +8,8 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="เงินของฉัน">
-<title>วางแผนเงินของฉัน</title>
+<meta name="apple-mobile-web-app-title" content="saveny">
+<title>saveny</title>
 <meta name="claude:search" content="หน้าวางแผนเงินรายเดือนภาษาไทย ใส่รายรับ หนี้ และค่าใช้จ่ายประจำ แล้วดูว่าเดือนนี้ควรเก็บเงินเท่าไหร่ ออกแบบสำหรับมือถือ มีสรุปทุกเดือนและสำรองข้อมูลได้ เป็นเครื่องมือจัดงบประมาณส่วนตัว">
 <style>
 :root{--bg:#f3f5fb;--card:#fff;--ink:#1d2340;--mute:#6c7391;--line:#e7e9f5;--soft:#f0f2fa;--main:#4f46e5;--main2:#0ea5a4;--on:#fff;--bad:#d64545;--warn:#b86e00;--ok:#0f8f6b;--shadow:0 8px 24px rgba(50,55,120,.08)}
@@ -25,7 +25,9 @@ button:active{transform:scale(.96)}
 :focus-visible{outline:2px solid var(--main);outline-offset:2px}
 input[type=text],input[type=number],select.field{width:100%;min-height:50px;background:var(--soft);border:2px solid transparent;border-radius:14px;padding:10px 14px}
 input:focus,select:focus{outline:0;border-color:var(--main)}
-header{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 0 12px}
+.brand{display:flex;align-items:center;justify-content:center;gap:8px;padding-top:calc(12px + env(safe-area-inset-top));font-size:20px;font-weight:700}
+.brand svg{width:32px;height:32px}
+header{display:flex;align-items:center;justify-content:space-between;padding:8px 0 12px}
 header b{font-size:18px}
 header button{width:48px;padding:0;font-size:24px;background:var(--card);box-shadow:var(--shadow)}
 .card{background:var(--card);border-radius:22px;padding:18px;box-shadow:var(--shadow)}
@@ -101,6 +103,7 @@ dialog[open]{animation:rise .2s ease}
 </head>
 <body>
 <main id="app" inert>
+  <div class="brand"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4f46e5"/><stop offset="1" stop-color="#0e8f9c"/></linearGradient><rect width="512" height="512" rx="112" fill="url(#sg)"/><g fill="#fff"><ellipse cx="250" cy="300" rx="130" ry="100"/><rect x="345" y="268" width="67" height="64" rx="24"/><path d="M292 222L356 176L364 258Z"/><rect x="168" y="360" width="48" height="60" rx="16"/><rect x="284" y="360" width="48" height="60" rx="16"/><circle cx="120" cy="272" r="17"/></g><circle cx="325" cy="272" r="13" fill="#3c40c4"/><rect x="202" y="222" width="92" height="15" rx="7.5" fill="#3c40c4"/><circle cx="248" cy="142" r="54" fill="#ffd35c"/><circle cx="248" cy="142" r="32" fill="none" stroke="#e5a61f" stroke-width="10"/></svg><span>saveny</span></div>
   <header>
     <button id="prev" aria-label="เดือนก่อน">‹</button>
     <b id="monthName"></b>
@@ -400,9 +403,9 @@ $('csv').onclick=()=>{
     (d.extra||[]).forEach(x=>rows.push([m,'จ่ายเสริม',x.name,x.amount,'','']));
     d.bills.forEach(x=>rows.push([m,x.type==='debt'?'หนี้':'ประจำ',x.name,x.amount,x.paid?'ใช่':'ไม่',x.due||'']));
   });
-  download('money-'+today()+'.csv','\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv');
+  download('saveny-'+today()+'.csv','\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv');
 };
-$('backup').onclick=()=>download('money-backup-'+today()+'.json',JSON.stringify(db),'application/json');
+$('backup').onclick=()=>download('saveny-backup-'+today()+'.json',JSON.stringify(db),'application/json');
 $('restore').onclick=()=>$('file').click();
 $('file').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
