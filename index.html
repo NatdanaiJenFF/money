@@ -77,6 +77,7 @@ form+.list{margin-top:14px}
 .wide{width:100%;margin-bottom:12px}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
 .neg{color:var(--bad)}
+.tile:last-child:nth-child(odd){grid-column:1/-1}
 nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
 nav button{background:none;color:var(--mute);font-size:13px;line-height:1.3;max-width:180px;width:100%;justify-self:center}
 nav svg{display:block;width:24px;height:24px;margin:0 auto 2px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -153,6 +154,15 @@ dialog[open]{animation:rise .2s ease}
       </form>
       <ul class="list" id="lBill"></ul>
     </section>
+    <h2>จ่ายเสริมเดือนนี้ (ไม่ใช่หนี้)</h2>
+    <section class="card">
+      <form id="fExtra">
+        <input id="eName" type="text" name="name" placeholder="เช่น ซ่อมรถ ของขวัญ หาหมอ" aria-label="ชื่อรายการจ่ายเสริม" required>
+        <input id="eAmount" type="number" name="amount" placeholder="จำนวนเงิน" aria-label="จำนวนเงินจ่ายเสริม" min="0.01" step="0.01" inputmode="decimal" required>
+        <button class="primary">เพิ่มจ่ายเสริม</button>
+      </form>
+      <ul class="list" id="lExtra"></ul>
+    </section>
   </div>
 
   <div class="panel" id="p-report">
@@ -196,7 +206,7 @@ const save=()=>{render();persist()};
 
 // ในลิงก์ออนไลน์เก็บข้อมูลแยกของแต่ละผู้ใช้ เปิดจากไฟล์ในเครื่องเก็บในเบราว์เซอร์
 let cloud=null,files=null,writing=false,dirty=false;
-const valid=x=>!!x&&!!x.months&&Object.entries(x.months).every(([k,m])=>/^\d{4}-\d{2}$/.test(k)&&typeof m.pct==='number'&&['income','bills'].every(l=>Array.isArray(m[l])&&m[l].every(i=>typeof i.name==='string'&&typeof i.amount==='number'&&(i.due===undefined||typeof i.due==='number'))));
+const valid=x=>!!x&&!!x.months&&Object.entries(x.months).every(([k,m])=>/^\d{4}-\d{2}$/.test(k)&&typeof m.pct==='number'&&['income','bills'].every(l=>Array.isArray(m[l])&&m[l].every(i=>typeof i.name==='string'&&typeof i.amount==='number'&&(i.due===undefined||typeof i.due==='number')))&&(m.extra===undefined||Array.isArray(m.extra)&&m.extra.every(i=>typeof i.name==='string'&&typeof i.amount==='number')));
 function status(text){$('status').textContent=text;$('status').hidden=!text}
 async function persist(){
   if(!cloud){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){status('บันทึกข้อมูลไม่ได้ กรุณาสำรองข้อมูลไว้ก่อน')}return}
@@ -238,10 +248,10 @@ function ask(text,onlyOk){
 
 function calc(d){
   const income=sum(d.income), debt=sum(d.bills.filter(b=>b.type==='debt')), fixed=sum(d.bills.filter(b=>b.type==='fixed'));
-  const free=round(income-debt-fixed), saving=free>0?Math.round(free*d.pct)/100:0;
-  return {income,debt,fixed,free,saving,usable:round(free-saving),unpaid:sum(d.bills.filter(b=>!b.paid))};
+  const extra=sum(d.extra||[]),free=round(income-debt-fixed-extra), saving=free>0?Math.round(free*d.pct)/100:0;
+  return {income,debt,fixed,extra,free,saving,usable:round(free-saving),unpaid:sum(d.bills.filter(b=>!b.paid))};
 }
-const summary=()=>Object.keys(db.months).sort().map(m=>[m,calc(db.months[m])]).filter(([,s])=>s.income||s.debt||s.fixed);
+const summary=()=>Object.keys(db.months).sort().map(m=>[m,calc(db.months[m])]).filter(([,s])=>s.income||s.debt||s.fixed||s.extra);
 
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
 // วันครบกำหนด: เดือนที่สั้นกว่าให้ใช้วันสุดท้ายของเดือน
@@ -282,7 +292,7 @@ function row(list,x,info,extra){
   const li=el('li',null,'item'+(x.paid?' paid':'')+(x.id===newId?' new':'')+(x.id===justId?' just':''));
   const txt=el('div',null,'txt');txt.append(el('span',x.name,'name'));if(info)txt.append(info instanceof Node?info:el('small',info));
   const del=el('button','✕','del');del.type='button';del.setAttribute('aria-label','ลบ '+x.name);
-  del.onclick=async()=>{if(await ask(`ลบ "${x.name}" ?`)){const d=edit();d[list]=d[list].filter(i=>i.id!==x.id);save()}};
+  del.onclick=async()=>{if(await ask(`ลบ "${x.name}" ?`)){const d=edit();d[list]=(d[list]||[]).filter(i=>i.id!==x.id);save()}};
   if(extra)li.append(extra);
   li.append(txt,el('span',money(x.amount),'amt'),del);
   return li;
@@ -298,7 +308,7 @@ function render(){
   $('presets').replaceChildren(...[10,20,30,50].map(p=>{
     const b=el('button',p+'%');b.type='button';b.setAttribute('aria-pressed',d.pct===p);b.onclick=()=>{edit().pct=p;save()};return b;
   }));
-  $('lines').replaceChildren(...[['รายรับ',c.income],['หนี้ + ประจำ',round(c.debt+c.fixed)],['ใช้ได้หลังเก็บ',Math.max(0,c.usable)],['ยังไม่จ่าย',c.unpaid]].map(([label,v])=>{
+  $('lines').replaceChildren(...[['รายรับ',c.income],['หนี้ + ประจำ',round(c.debt+c.fixed)],['จ่ายเสริม',c.extra],['ใช้ได้หลังเก็บ',Math.max(0,c.usable)],['ยังไม่จ่าย',c.unpaid]].map(([label,v])=>{
     const box=el('div',null,'tile');box.append(el('span',label),el('b',money(v)));return box;
   }));
   const from=carrySource();
@@ -312,6 +322,7 @@ function render(){
   const a=$('alert');a.textContent=c.free<0?`รายจ่ายมากกว่ารายรับ ${money(-c.free)}`:'';a.hidden=!a.textContent;
 
   fill('lIncome',d.income.map(x=>row('income',x,'')),'ยังไม่มีรายรับ');
+  fill('lExtra',(d.extra||[]).map(x=>row('extra',x,'')),'ยังไม่มีรายการจ่ายเสริม');
   fill('lBill',[...d.bills].sort(byDue).map(x=>{
     const type=x.type!=='debt'?'ค่าใช้จ่ายประจำ':x.balance>0?`หนี้ · เหลือ ${money(x.balance)} (~${Math.ceil(x.balance/x.amount)} งวด)`:'หนี้';
     const [text,cls]=dueState(x),info=el('div');
@@ -324,7 +335,7 @@ function render(){
   const all=summary().reverse();
   $('months').replaceChildren(...(all.length?all.map(([m,s])=>{
     const card=el('section',null,'card');card.style.marginBottom='10px';card.append(el('b',thMonth(m)));
-    [['รายรับ',s.income],['หนี้ + ประจำ',round(s.debt+s.fixed)],['ควรเก็บ',s.saving],['ใช้ได้',s.usable]].forEach(([label,v])=>{
+    [['รายรับ',s.income],['หนี้ + ประจำ',round(s.debt+s.fixed)],['จ่ายเสริม',s.extra],['ควรเก็บ',s.saving],['ใช้ได้',s.usable]].forEach(([label,v])=>{
       const line=el('div',null,'line');line.append(el('span',label),el('b',money(v),v<0?'neg':''));card.append(line);
     });
     return card;
@@ -340,6 +351,7 @@ function onAdd(id,fn){$(id).onsubmit=e=>{
   form.elements.name.value='';form.elements.amount.value='';if(form.elements.balance)form.elements.balance.value='';
   form.elements.name.focus();
 }}
+onAdd('fExtra',f=>{const d=edit();(d.extra||(d.extra=[])).push({id:newId=uid(),name:f.name,amount:+f.amount})});
 onAdd('fIncome',f=>edit().income.push({id:newId=uid(),name:f.name,amount:+f.amount}));
 onAdd('fBill',f=>edit().bills.push({id:newId=uid(),due:+f.due,type:f.type,name:f.name,amount:+f.amount,balance:f.type==='debt'?+f.balance||0:0,paid:false}));
 
@@ -385,6 +397,7 @@ $('csv').onclick=()=>{
   const rows=[['เดือน','ประเภท','รายการ','จำนวน','จ่ายแล้ว','วันครบกำหนด']];
   Object.keys(db.months).sort().forEach(m=>{const d=db.months[m];
     d.income.forEach(x=>rows.push([m,'รายรับ',x.name,x.amount,'']));
+    (d.extra||[]).forEach(x=>rows.push([m,'จ่ายเสริม',x.name,x.amount,'','']));
     d.bills.forEach(x=>rows.push([m,x.type==='debt'?'หนี้':'ประจำ',x.name,x.amount,x.paid?'ใช่':'ไม่',x.due||'']));
   });
   download('money-'+today()+'.csv','\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv');
@@ -401,7 +414,7 @@ $('file').onchange=async e=>{
 };
 boot();
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#iName,#iAmount,#bName,#bAmount,#balance').forEach(e=>{was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#iName,#iAmount,#bName,#bAmount,#balance,#eName,#eAmount').forEach(e=>{was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <script>
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>status('เตรียมโหมดออฟไลน์ไม่สำเร็จ'));
 navigator.storage?.persist?.();
