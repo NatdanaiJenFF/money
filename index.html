@@ -308,7 +308,7 @@ function render(){
   $('presets').replaceChildren(...[10,20,30,50].map(p=>{
     const b=el('button',p+'%');b.type='button';b.setAttribute('aria-pressed',d.pct===p);b.onclick=()=>{edit().pct=p;save()};return b;
   }));
-  $('lines').replaceChildren(...[['รายรับ',c.income],['หนี้ + ประจำ',round(c.debt+c.fixed)],['จ่ายเสริม',c.extra],['ใช้ได้หลังเก็บ',Math.max(0,c.usable)],['ยังไม่จ่าย',c.unpaid]].map(([label,v])=>{
+  $('lines').replaceChildren(...[['รายรับ',c.income],['หนี้ + ประจำ',round(c.debt+c.fixed)],['จ่ายเสริม',c.extra],['ใช้ได้หลังเก็บ',Math.max(0,c.usable)],['ใช้ได้อาทิตย์ละ',Math.floor(Math.max(0,c.usable)*7/new Date(...month.split('-').map(Number),0).getDate())],['ยังไม่จ่าย',c.unpaid]].map(([label,v])=>{
     const box=el('div',null,'tile');box.append(el('span',label),el('b',money(v)));return box;
   }));
   const from=carrySource();
